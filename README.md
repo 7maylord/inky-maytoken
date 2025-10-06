@@ -4,15 +4,15 @@ A PSP-22 compliant token contract built with ink! for the Polkadot ecosystem.
 
 ## Contract Details
 
-- **Name**: Inky May Token
-- **Symbol**: IMT
+- **Name**: Maytoken
+- **Symbol**: MTK
 - **Decimals**: 18
 - **Standard**: PSP-22
 
 ## Contract Address
 
 ```
-0xcb9eE5e7C25064d480490Ff28371B5C3e930c62A
+0x541Bf8910Fc7703Ac08F13537Ed7013F19FBb131
 ```
 
 ## Contract Images

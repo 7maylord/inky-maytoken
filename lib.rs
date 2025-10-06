@@ -12,6 +12,9 @@ mod inky_maytoken {
         total_supply: Balance,
         balances: Mapping<H160, Balance>,
         allowances: Mapping<(H160, H160), Balance>,
+        name: String,
+        symbol: String,
+        decimals: u8,
     }
 
     #[ink(event)]
@@ -50,7 +53,12 @@ mod inky_maytoken {
 
     impl InkyMayToken {
         #[ink(constructor)]
-        pub fn new(total_supply: Balance) -> Self {
+        pub fn new(
+            total_supply: Balance,
+            name: String,
+            symbol: String,
+            decimals: u8,
+        ) -> Self {
             let mut balances = Mapping::default();
             let caller = Self::env().caller();
             balances.insert(caller, &total_supply);
@@ -65,6 +73,9 @@ mod inky_maytoken {
                 total_supply,
                 balances,
                 allowances: Default::default(),
+                name,
+                symbol,
+                decimals,
             }
         }
 
@@ -159,17 +170,17 @@ mod inky_maytoken {
         // PSP-22 Metadata Methods
         #[ink(message)]
         pub fn name(&self) -> Option<String> {
-            Some(String::from("Inky May Token"))
+            Some(self.name.clone())
         }
 
         #[ink(message)]
         pub fn symbol(&self) -> Option<String> {
-            Some(String::from("IMT"))
+            Some(self.symbol.clone())
         }
 
         #[ink(message)]
         pub fn decimals(&self) -> u8 {
-            18
+            self.decimals
         }
 
         // Internal helper method
@@ -212,15 +223,37 @@ mod inky_maytoken {
             H160::from([0x04; 20])
         }
 
+        // Helper function
+        fn deploy_token(total_supply: Balance) -> InkyMayToken {
+            InkyMayToken::new(
+                total_supply,
+                String::from("Inky May Token"),
+                String::from("IMT"),
+                18,
+            )
+        }
+
         #[ink::test]
         fn deploy_success() {
             let initial_supply = 1000;
             
             set_caller(mide());
-            let token = InkyMayToken::new(initial_supply);
+            let token = deploy_token(initial_supply);
             
             assert_eq!(token.total_supply(), initial_supply);
             assert_eq!(token.balance_of(mide()), initial_supply);
+        }
+
+        #[ink::test]
+        fn metadata_success() {
+            let initial_supply = 1000;
+            
+            set_caller(mide());
+            let token = deploy_token(initial_supply);
+            
+            assert_eq!(token.name(), Some(String::from("Inky May Token")));
+            assert_eq!(token.symbol(), Some(String::from("IMT")));
+            assert_eq!(token.decimals(), 18);
         }
 
         #[ink::test]
@@ -228,7 +261,7 @@ mod inky_maytoken {
             let initial_supply = 500;
             
             set_caller(mide());
-            let token = InkyMayToken::new(initial_supply);
+            let token = deploy_token(initial_supply);
             
             assert_eq!(token.total_supply(), initial_supply);
         }
@@ -238,7 +271,7 @@ mod inky_maytoken {
             let initial_supply = 1000;
             
             set_caller(mide());
-            let token = InkyMayToken::new(initial_supply);
+            let token = deploy_token(initial_supply);
             
             assert_eq!(token.balance_of(mide()), initial_supply);
             assert_eq!(token.balance_of(olu()), 0);
@@ -250,7 +283,7 @@ mod inky_maytoken {
             let transfer_amount = 100;
             
             set_caller(mide());
-            let mut token = InkyMayToken::new(initial_supply);
+            let mut token = deploy_token(initial_supply);
             
             let result = token.transfer(timi(), transfer_amount, Vec::new());
             assert!(result.is_ok());
@@ -265,7 +298,7 @@ mod inky_maytoken {
             let transfer_amount = 200;
             
             set_caller(mide());
-            let mut token = InkyMayToken::new(initial_supply);
+            let mut token = deploy_token(initial_supply);
             
             let result = token.transfer(olu(), transfer_amount, Vec::new());
             assert_eq!(result, Err(PSP22Error::InsufficientBalance));
@@ -277,7 +310,7 @@ mod inky_maytoken {
             let approve_amount = 100;
             
             set_caller(mide());
-            let mut token = InkyMayToken::new(initial_supply);
+            let mut token = deploy_token(initial_supply);
             
             let result = token.approve(olu(), approve_amount);
             assert!(result.is_ok());
@@ -292,7 +325,7 @@ mod inky_maytoken {
             let transfer_amount = 100;
             
             set_caller(mide());
-            let mut token = InkyMayToken::new(initial_supply);
+            let mut token = deploy_token(initial_supply);
             
             // mide approves olu to spend tokens
             token.approve(olu(), approve_amount).unwrap();
@@ -314,7 +347,7 @@ mod inky_maytoken {
             let transfer_amount = 100;
             
             set_caller(mide());
-            let mut token = InkyMayToken::new(initial_supply);
+            let mut token = deploy_token(initial_supply);
             
             token.approve(olu(), approve_amount).unwrap();
             
@@ -330,7 +363,7 @@ mod inky_maytoken {
             let increase_amount = 50;
             
             set_caller(mide());
-            let mut token = InkyMayToken::new(initial_supply);
+            let mut token = deploy_token(initial_supply);
             
             token.approve(olu(), initial_allowance).unwrap();
             
@@ -347,7 +380,7 @@ mod inky_maytoken {
             let decrease_amount = 30;
             
             set_caller(mide());
-            let mut token = InkyMayToken::new(initial_supply);
+            let mut token = deploy_token(initial_supply);
             
             token.approve(olu(), initial_allowance).unwrap();
             
@@ -364,7 +397,7 @@ mod inky_maytoken {
             let decrease_amount = 100;
             
             set_caller(mide());
-            let mut token = InkyMayToken::new(initial_supply);
+            let mut token = deploy_token(initial_supply);
             
             token.approve(olu(), initial_allowance).unwrap();
             
@@ -372,17 +405,7 @@ mod inky_maytoken {
             assert_eq!(result, Err(PSP22Error::InsufficientAllowance));
         }
 
-        #[ink::test]
-        fn metadata_success() {
-            let initial_supply = 1000;
-            
-            set_caller(mide());
-            let token = InkyMayToken::new(initial_supply);
-            
-            assert_eq!(token.name(), Some(String::from("Inky May Token")));
-            assert_eq!(token.symbol(), Some(String::from("IMT")));
-            assert_eq!(token.decimals(), 18);
-        }
+        
 
         #[ink::test]
         fn transfer_events_emitted() {
@@ -390,12 +413,12 @@ mod inky_maytoken {
             let transfer_amount = 100;
             
             set_caller(mide());
-            let mut token = InkyMayToken::new(initial_supply);
+            let mut token = deploy_token(initial_supply);
             
             token.transfer(olu(), transfer_amount, Vec::new()).unwrap();
             
             let emitted_events = ink::env::test::recorded_events().into_iter().collect::<Vec<_>>();
-            //this would be 2 if the constructor and the transfer event are emitted
+            //this would be 2 because of the constructor and the transfer events
             assert_eq!(emitted_events.len(), 2);
         }
 
@@ -407,7 +430,7 @@ mod inky_maytoken {
             let transfer2 = 200;
             
             set_caller(mide());
-            let mut token = InkyMayToken::new(initial_supply);
+            let mut token = deploy_token(initial_supply);
             
             // First transfer
             token.transfer(olu(), transfer1, Vec::new()).unwrap();
